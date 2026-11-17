@@ -1,7 +1,10 @@
 extends TileMap
 
+enum Types { FLYING, DEFAULT, SIDES }
+
 @onready var player = $Player
 @onready var camera = $Player/Camera2D
+
 
 const DOOR_TILE = Vector2i(0, 1)
 const SIDES = [Vector2i(0, -1), Vector2i(0, 1), Vector2i(-1, 0), Vector2i(1, 0)]
@@ -114,7 +117,7 @@ func _ready():
 	var candidates = flood_fill_zones(map, visited, forced_start)
 	compute_region_bounds()
 	var group_edges = candidates[1]
-	player.position = map_to_local(Vector2(candidates[2][0] * room_size + MAX_LAYERS, candidates[2][1] * room_size + MAX_LAYERS))
+	player.position = map_to_local(Vector2(candidates[2][0] * room_size + MAX_LAYERS + 1, candidates[2][1] * room_size + room_size - MAX_LAYERS - 4))
 	var start_cell = Vector2i(candidates[2][0], candidates[2][1])
 	var region_id = region_map[start_cell.y][start_cell.x]
 	for room in big_rooms[region_id]:
@@ -156,12 +159,12 @@ func _physics_process(_delta):
 	var cell = get_room_of(player.global_position)
 	if cell.x < 0 or cell.y < 0 or cell.x >= WIDTH or cell.y >= HEIGHT:
 		return
+	var region_id = region_map[cell.y][cell.x]
 	if cell != current_room:
 		current_room = cell
-		var region = region_map[cell.y][cell.x]
-		if region != current_region and region_bounds.has(region):
-			current_region = region
-			update_camera_limits(region_bounds[region])
+		if region_id != current_region and region_bounds.has(region_id):
+			current_region = region_id
+			update_camera_limits(region_bounds[region_id])
 			for door in current_doors:
 				if is_instance_valid(door):
 					door.queue_free()
@@ -170,12 +173,14 @@ func _physics_process(_delta):
 			doors_pending = true
 		update_rooms(cell.x, cell.y, zone_map[cell.y][cell.x])
 		enemies_pending = true
-	if enemies_pending and created.has(cell) and is_inside_room(door_cell):
+	if region_id == -1:
+		return
+	# spawn every room's enemies together, once the doors are closed and the whole big room exists
+	if enemies_pending and not doors_pending and region_created(region_id):
 		enemies_pending = false
-		generate_enemies(cell.x, cell.y)
-	#if no enemmies left open the room
-	if not cleared.has(cell) and enemies_generated.has(cell) and enemies_generated[cell].is_empty():
-		var region_id = region_map[cell.y][cell.x]
+		generate_region_enemies(region_id)
+	# open the doors only when every enemy of the whole big room is dead
+	if not cleared.has(cell) and region_enemies_dead(region_id):
 		for room in big_rooms[region_id]:
 			cleared[room] = true
 		for door in current_doors:
@@ -183,7 +188,7 @@ func _physics_process(_delta):
 				door.queue_free()
 		current_doors.clear()
 		update_current_doors(cell)
-	#close the doors behind the player
+	# close the doors behind the player
 	if doors_pending and is_inside_room(door_cell):
 		doors_pending = false
 		update_current_doors(door_cell)
@@ -367,8 +372,9 @@ func flood_fill_zones(map, visited_original, start_cell):
 func create_room(x, y, zone, size, T):
 	# Draws the border of one map cell, side by side.
 	rng.seed = hash([world_seed, x, y])   # a room looks the same every time it is regenerated
-	obstacles.clear()  
+	#obstacles.clear()  
 	var cell = Vector2i(x, y)
+	obstacles[cell] = {}
 	for dir in SIDES:
 		draw_side(cell, dir, zone, size, T)
 
@@ -434,12 +440,12 @@ func draw_wall(cell: Vector2i, dir: Vector2i, zone: int, size: int, with_door: b
 	for i in range(size):
 		var pos = start + step * i
 		# Leave the doorway empty.
-		if with_door and is_door_index(i, size):
+		if with_door and is_door_index(i, size) and (dir.y == 0 or (i >= size / 4 + 3 and i < 3 * size / 4 - 3)):
 			continue
 		pending.append(pos)
-		add_obstacle_column(pos, dir, i, size, layers)
+		add_obstacle_column(cell, pos, dir, i, size, layers)
 			
-func add_obstacle_column(wall_pos: Vector2i, dir: Vector2i, i: int, size: int, layers: int):
+func add_obstacle_column(cell, wall_pos: Vector2i, dir: Vector2i, i: int, size: int, layers: int):
 	# Stacks obstacles against the wall tile at `wall_pos`, going inward.
 	# Layer k only exists in columns k to size - k - 1, so column i takes
 	# part in min(layers, i, size - 1 - i) layers.
@@ -456,7 +462,7 @@ func add_obstacle_column(wall_pos: Vector2i, dir: Vector2i, i: int, size: int, l
 		#set_cell(0, pos, 0, tile)
 		pending.append(pos)
 		skip_streaks[n] = 0
-		obstacles[pos] = true
+		obstacles[cell][pos] = true
 	return depth
 
 func get_skip_chance(n, i, size) -> float:
@@ -634,6 +640,7 @@ func pillar(room_x, room_y, from_ceiling, probability):
 	# from_ceiling: the pillar hangs down (0, 1). Otherwise it grows up from the floor (0, -1).
 	var grow = Vector2i(0, 1) if from_ceiling else Vector2i(0, -1)
 	var base = Vector2i(room_x * room_size + x, room_y * room_size)
+	var cell = Vector2i(room_x, room_y)
 	if not from_ceiling:
 		base.y += room_size - 1   # wall row
 	# keeps 2 free blocks between the pillar's tip and the opposite wall's layers,
@@ -645,7 +652,7 @@ func pillar(room_x, room_y, from_ceiling, probability):
 		# first row inside the wall, then skip past the obstacle stack of this column
 		var start = base + Vector2i(i, 0) + grow
 		var offset = 0
-		while offset < room_size and obstacles.has(start + grow * offset):
+		while offset < room_size and obstacles[cell].has(start + grow * offset):
 			offset += 1
 		start += grow * offset
 		# the taller the stack under the pillar, the less room is left above it
@@ -653,10 +660,10 @@ func pillar(room_x, room_y, from_ceiling, probability):
 		for j in range(height):
 			chance_vertical = 1.0 if j <= height * 0.5 else 1.0 - probability
 			var pos = start + grow * j
-			if rng.randf() > chance_vertical or obstacles.has(pos):
+			if rng.randf() > chance_vertical or obstacles[cell].has(pos):
 				break
 			pending.append(pos)
-			obstacles[pos] = true
+			obstacles[cell][pos] = true
 
 func pillar_horizontal(room_x, room_y, from_left, probability):
 	var chance_vertical
@@ -666,6 +673,7 @@ func pillar_horizontal(room_x, room_y, from_left, probability):
 	# from_left: pillar grows right (1, 0). Otherwise it grows left (-1, 0).
 	var grow = Vector2i(1, 0) if from_left else Vector2i(-1, 0)
 	var base = Vector2i(room_x * room_size, room_y * room_size + y)
+	var cell = Vector2i(room_x, room_y)
 	if not from_left:
 		base.x += room_size - 1
 	for i in range(rng.randi_range(2, 5)):
@@ -675,7 +683,7 @@ func pillar_horizontal(room_x, room_y, from_left, probability):
 		# First column inside the wall, then skip past existing obstacles.
 		var start = base + Vector2i(0, i) + grow
 		var offset = 0
-		while offset < room_size and obstacles.has(start + grow * offset):
+		while offset < room_size and obstacles[cell].has(start + grow * offset):
 			offset += 1
 		start += grow * offset
 		# The wider the existing obstacle stack, the less room remains.
@@ -683,10 +691,10 @@ func pillar_horizontal(room_x, room_y, from_left, probability):
 		for j in range(width):
 			chance_vertical = 1.0 if j <= width * 0.5 else 1.0 - probability
 			var pos = start + grow * j
-			if rng.randf() > chance_vertical or obstacles.has(pos):
+			if rng.randf() > chance_vertical or obstacles[cell].has(pos):
 				break
 			pending.append(pos)
-			obstacles[pos] = true
+			obstacles[cell][pos] = true
 
 func one_way_platform(room_x, room_y, local_x, local_y, probability):
 	var chance = 1.0
@@ -694,6 +702,7 @@ func one_way_platform(room_x, room_y, local_x, local_y, probability):
 	var x = room_x * room_size + local_x
 	var y = room_y * room_size + local_y
 	var grow
+	var cell = Vector2i(room_x, room_y)
 	if local_x > room_size/2:
 		grow = -1
 	else:
@@ -702,10 +711,10 @@ func one_way_platform(room_x, room_y, local_x, local_y, probability):
 		if i > 2:
 			chance = 1.0 - probability
 		var pos = Vector2i(x, y)
-		if rng.randf() > chance or obstacles.has(pos):
+		if rng.randf() > chance or obstacles[cell].has(pos):
 			break
 		set_cell(0, pos, 0, Vector2i(2, 1))
-		obstacles[pos] = true
+		obstacles[cell][pos] = true
 		x += grow
 		
 func one_way_platform_low(room_x, room_y, probability):
@@ -795,6 +804,7 @@ func floating_island(room_x, room_y, probability):
 	var lim_x = room_size - 1 - MAX_LAYERS - 2 - local_x if grow == 1 else local_x - MAX_LAYERS - 2
 	var center = floori(float(lim_x) / 2.0)
 	var base_y = room_y * room_size + local_y
+	var cell = Vector2i(room_x, room_y)
 	#first pos
 	"""if not obstacles.has(Vector2i(x, base_y)):
 		set_cell(0, Vector2i(x, base_y), 0, Vector2i(rng.randi_range(0, 7), 2))
@@ -820,7 +830,7 @@ func floating_island(room_x, room_y, probability):
 					chance += chance * 0.5
 					not_drawn = 0
 			var pos = Vector2i(x, y)
-			if obstacles.has(pos):
+			if obstacles[cell].has(pos):
 				break
 			if j == 0 and i < mini(2, lim_x): #i want at least 4 blocks, so 2 + the 2 already drawn before the loops.
 				chance = 1.0
@@ -828,7 +838,7 @@ func floating_island(room_x, room_y, probability):
 				not_drawn += 1
 				continue
 			pending.append(pos)
-			obstacles[pos] = true
+			obstacles[cell][pos] = true
 			y += 1
 		x += grow
 	
@@ -872,16 +882,24 @@ func full_room(x, y):
 	
 func update_rooms(x, y, zone):
 	var cell = Vector2i(x, y)
+	var region_id = region_map[y][x]
 	gen_queue.clear()          # drop stale entries from rooms we already left
 	gen_queue.append(cell)     # current room always first
+	# the rest of the big room, so the floor exists before the enemies spawn
+	if region_id != -1 and big_rooms.has(region_id):
+		for room in big_rooms[region_id]:
+			if not gen_queue.has(room):
+				gen_queue.append(room)
 	for dir in SIDES:
 		var neighbor = cell + dir
 		if neighbor.x < 0 or neighbor.y < 0 or neighbor.x >= WIDTH or neighbor.y >= HEIGHT:
 			continue
-		gen_queue.append(neighbor)
+		if not gen_queue.has(neighbor):
+			gen_queue.append(neighbor)
 	unload_queue.clear()
 	for room in created.keys():
-		if maxi(absi(room.x - x), absi(room.y - y)) > UNLOAD_RADIUS:
+		var in_current_region = region_id != -1 and region_map[room.y][room.x] == region_id
+		if not in_current_region and maxi(absi(room.x - x), absi(room.y - y)) > UNLOAD_RADIUS:
 			unload_queue.append(room)
 		
 func draw_room_group(cell: Vector2i, T) -> void:
@@ -926,10 +944,10 @@ func generate_enemies(x, y):
 	var pos = Vector2i(x, y)
 	if cleared.has(pos):
 		return   # don't respawn enemies in a room that was already cleared
-	if not enemies_generated.get(pos, {}).is_empty():
-		return   # enemies still alive here, don't touch anything
+	if enemies_generated.has(pos):
+		return   # already populated (alive or killed), only respawns after being unloaded
 	rng.seed = hash([world_seed, x, y])
-	var tries = 10
+	var tries = 5
 	var actual_difficulty = 0
 	var difficulty = rng.randi_range(MAX_DIFFICULTY/2, MAX_DIFFICULTY)
 	enemies_generated[pos] = {}
@@ -937,14 +955,76 @@ func generate_enemies(x, y):
 		var en = load(enemies_list[rng.randi_range(0, len(enemies_list) - 1)])
 		en = en.instantiate()
 		if actual_difficulty + en.difficulty <= difficulty:
+			var below = pos + Vector2i(0, 1)
+			if region_map[pos.y][pos.x] == region_map[below.y][below.x] and en.type != Types.FLYING and rng.randi_range(0, 1) == 0:
+				en.queue_free()
+				continue
+			var spawn_position = enemy_pos(x, y, en)
+			if spawn_position == Vector2i(-1, -1):
+				en.queue_free()
+				continue
 			enemies_generated[pos][enemies_id] = en
 			add_child(en)
-			en.set_pos(x, y, room_size, MAX_LAYERS, enemies_id)
+			en.set_pos(pos, spawn_position, enemies_id, room_size, MAX_LAYERS)
 			en.generate()
 			actual_difficulty += en.difficulty
 			enemies_id += 1
 		else:
 			en.queue_free()
+			
+func enemy_pos(x, y, en) -> Vector2i:
+	# Returns the tile coordinate where the enemy spawns, depending on en.type.
+	var half = room_size / 2
+	var min_x = MAX_LAYERS + 1                 # first column free of wall layers
+	var max_x = room_size - 2 - MAX_LAYERS     # last column free of wall layers
+	var floor_y = room_size - MAX_LAYERS - 2   # just above the deepest possible floor stack
+	var min_y_flying = half                    # flying enemies never spawn above this row
+	var half1 = maxi(min_x, half - 3)          # the left side zone ends here
+	var half2 = room_size - 1 - half1          # the right side zone starts here
+	var local_x
+	var local_y = floor_y
+	var cell = Vector2i(x, y)
+	if en.type == Types.FLYING:
+			local_x = rng.randi_range(min_x, max_x)
+			local_y = rng.randi_range(MAX_LAYERS + 1, half)
+	else:
+		if en.type == Types.SIDES:
+			if rng.randf() < 0.5:
+				local_x = rng.randi_range(min_x, half1)    # left side
+			else:
+				local_x = rng.randi_range(half2, max_x)    # right side
+		else:
+			local_x = rng.randi_range(min_x, max_x)        # default: anywhere, on the floor
+	var pos = Vector2i(x * room_size + local_x, y * room_size + local_y)
+	var default_y = local_y
+	var step_x = 1 if local_x <= half else -1
+	while obstacles[cell].has(pos):
+		local_y -= 1
+		if local_y < MAX_LAYERS + 1:
+			local_x += step_x
+			local_y = default_y
+		if local_x < min_x or local_x > max_x:
+			return Vector2i(-1, -1)
+		pos = Vector2i(x * room_size + local_x, y * room_size + local_y)
+	return pos
+
+func generate_region_enemies(region_id) -> void:
+	for room in big_rooms[region_id]:
+		generate_enemies(room.x, room.y)
+
+func region_created(region_id) -> bool:
+	# true when every room of the big room has been drawn
+	for room in big_rooms[region_id]:
+		if not created.has(room):
+			return false
+	return true
+
+func region_enemies_dead(region_id) -> bool:
+	# every room has been populated and none has enemies left
+	for room in big_rooms[region_id]:
+		if not enemies_generated.has(room) or not enemies_generated[room].is_empty():
+			return false
+	return true
 
 func delete_enemy(pos, id):
 	if enemies_generated.has(pos):
@@ -965,13 +1045,11 @@ func force_single_room_start() -> Vector2i:
 	return start
 
 func add_neighbor_border(cell: Vector2i) -> void:
-	# Re-solve the ring of existing terrain tiles around this room so
-	# tiles from earlier rooms connect to the ones we're about to place.
 	var x0 = cell.x * room_size
 	var y0 = cell.y * room_size
 	for i in range(-1, room_size + 1):
 		for p in [Vector2i(x0 + i, y0 - 1), Vector2i(x0 + i, y0 + room_size),
 				Vector2i(x0 - 1, y0 + i), Vector2i(x0 + room_size, y0 + i)]:
 			var data = get_cell_tile_data(0, p)
-			if data != null and data.terrain_set == 0 and data.terrain == 0 and not pending.has(p):
+			if data != null and data.terrain_set == 0 and data.terrain == 0:
 				pending.append(p)

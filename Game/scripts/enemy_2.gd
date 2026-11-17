@@ -2,12 +2,16 @@ extends CharacterBody2D
 
 enum States {IDLE, ATTACK1, ATTACK2, GO_UP, CHOOSE_ATTACK }
 enum Phase { WINDUP, ACTIVE, RECOVER }
+enum Types { FLYING, DEFAULT, SIDES }
+
+@export var type = Types.FLYING
 
 @onready var animated_sprite = $AnimatedSprite2D
 @onready var target: CharacterBody2D = get_parent().get_node("Player")
 @onready var hitbox = $Hitbox
 @onready var hurtbox = $Hurtbox_enemy2
 @onready var collision = $CollisionShape2D
+@onready var above = $RayCast2D
 @onready var timer2 = $Timer2
 @onready var timer3 = $Timer3
 
@@ -46,6 +50,7 @@ var pos = Vector2i(-1, -1)
 var room_cell = Vector2i(-1, -1)
 var difficulty = 1
 var id
+var max_y
 
 func _ready():
 	timer3.one_shot = true   # otherwise it re-fires and forces CHOOSE_ATTACK mid-attack
@@ -69,7 +74,10 @@ func _physics_process(delta):
 		update_attack(delta)
 	elif state == States.GO_UP:
 		velocity = Vector2.ZERO
-		position.y = move_toward(position.y, hover_y, RISE_SPEED * delta)
+		if above.is_colliding() and position.y < max_y + 10:
+			position.x += speed * direction
+		else:
+			position.y = move_toward(position.y, hover_y, RISE_SPEED * delta)
 		if is_equal_approx(position.y, hover_y):
 			rng.randomize()
 			timer3.start(rng.randf_range(2, 3))
@@ -133,6 +141,7 @@ func sprint(delta):
 func finish_attack():
 	velocity = Vector2.ZERO
 	hitbox.collision_mask = default_hitbox_mask
+	hover_y = max(position.y - HOVER_HEIGHT, max_y)
 	state = States.GO_UP
 	
 func hitable():
@@ -152,22 +161,16 @@ func _on_timer_2_timeout():
 func _on_timer_3_timeout():
 	state = States.CHOOSE_ATTACK
 
-func set_pos(x, y, room_size, layers, new_id):
-	var half = room_size / 2
-	# a column on the left side, between the wall layers and just before the middle
-	var local_x = rng.randi_range(layers + 1, maxi(layers + 1, half - 3))
-	if rng.randf() < 0.5:
-		local_x = room_size - 1 - local_x   # mirror it to the right side
-	# just above the deepest possible floor stack (wall row + `layers` layers)
-	var local_y = room_size - 2 - layers
-	room_cell = Vector2i(x, y)
-	pos = Vector2i(x * room_size + local_x, y * room_size + local_y)   # tile coordinate
+func set_pos(new_room_cell: Vector2i, tile_pos: Vector2i, new_id, room_size, layers):
+	room_cell = new_room_cell
+	pos = tile_pos
 	id = new_id
+	max_y = get_parent().map_to_local(Vector2i(0, room_size * new_room_cell.y + layers)).y
 
 func generate():
 	var tilemap = get_parent()
 	position = tilemap.map_to_local(pos)
-	hover_y = position.y - HOVER_HEIGHT
+	hover_y = max(position.y - HOVER_HEIGHT, max_y)
 
 func de_generate():
 	queue_free()

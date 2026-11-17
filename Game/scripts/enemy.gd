@@ -1,6 +1,9 @@
 extends CharacterBody2D
 
 enum States { IDLE, MOVE, ATTACK1, ATTACK2, CHOOSE_ATTACK }
+enum Types { FLYING, DEFAULT, SIDES }
+
+@export var type = Types.DEFAULT
 
 @onready var animated_sprite = $AnimatedSprite2D
 @onready var target: CharacterBody2D = get_parent().get_node("Player") 
@@ -46,7 +49,8 @@ func _physics_process(delta):
 		if feet.is_colliding() and not body.is_colliding():
 			velocity.y = -5
 		else:
-			velocity.y = 0
+			if not is_on_floor():
+				velocity.y += gravity * delta
 		direction = sign(direction)
 		animated_sprite.play("idle")
 		animated_sprite.flip_h = direction > 0
@@ -102,7 +106,6 @@ func hitable():
 	return can_be_hit
 
 func take_damage(damage):
-	print(2)
 	can_be_hit = false
 	timer2.start(1)
 	health -= damage
@@ -118,16 +121,9 @@ func _on_detection_body_entered(body):
 		state = States.MOVE
 		agro = true # Replace with function body.
 
-func set_pos(x, y, room_size, layers, new_id):
-	var half = room_size / 2
-	# a column on the left side, between the wall layers and just before the middle
-	var local_x = rng.randi_range(layers + 1, maxi(layers + 1, half - 3))
-	if rng.randf() < 0.5:
-		local_x = room_size - 1 - local_x   # mirror it to the right side
-	# just above the deepest possible floor stack (wall row + `layers` layers)
-	var local_y = room_size - layers - 2
-	room_cell = Vector2i(x, y)
-	pos = Vector2i(x * room_size + local_x, y * room_size + local_y)   # tile coordinate
+func set_pos(new_room_cell: Vector2i, tile_pos: Vector2i, new_id, room_size, layers):
+	room_cell = new_room_cell
+	pos = tile_pos
 	id = new_id
 
 func generate():

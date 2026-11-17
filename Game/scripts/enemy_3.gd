@@ -1,6 +1,9 @@
 extends CharacterBody2D
 
 enum States { IDLE, ATTACK, ATTACKING }
+enum Types { FLYING, DEFAULT, SIDES }
+
+@export var type = Types.SIDES
 
 @onready var animated_sprite = $AnimatedSprite2D
 @onready var target: CharacterBody2D = get_tree().current_scene.get_node("Player")
@@ -107,16 +110,9 @@ func take_damage(damage):
 func _on_timer_2_timeout():
 	can_be_hit = true
 
-func set_pos(x, y, room_size, layers, new_id):
-	var half = room_size / 2
-	# a column on the left side, between the wall layers and just before the middle
-	var local_x = rng.randi_range(layers + 1, maxi(layers + 1, half/2))
-	if rng.randf() < 0.5:
-		local_x = room_size - 1 - local_x   # mirror it to the right side
-	# just above the deepest possible floor stack (wall row + `layers` layers)
-	var local_y = room_size - 2 - layers
-	room_cell = Vector2i(x, y)
-	pos = Vector2i(x * room_size + local_x, y * room_size + local_y)   # tile coordinate
+func set_pos(new_room_cell: Vector2i, tile_pos: Vector2i, new_id, room_size, layers):
+	room_cell = new_room_cell
+	pos = tile_pos
 	id = new_id
 
 func generate():

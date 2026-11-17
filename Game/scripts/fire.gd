@@ -14,9 +14,10 @@ var on_floor = false
 # Called every frame. 'delta' is the elapsed time since the previous frame.
 func _process(delta):
 	if spell_cast:
-		hitbox.hit(damage)
 		if not on_floor:
 			position.y += 1
+		else:
+			hitbox.hit(damage)
 
 func start_spell(player):
 	visible = false
