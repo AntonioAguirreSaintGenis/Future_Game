@@ -179,6 +179,6 @@ debug_color = Color(0, 1, 0, 0.419608)
 [node name="RayCast2D" type="RayCast2D" parent="."]
 target_position = Vector2(0, -11)
 
-[connection signal="timeout" from="Timer3" to="." method="_on_timer_3_timeout"]
 [connection signal="timeout" from="Timer3" to="." method="_on_timer_timeout"]
+[connection signal="timeout" from="Timer3" to="." method="_on_timer_3_timeout"]
 [connection signal="timeout" from="Timer2" to="." method="_on_timer_2_timeout"]

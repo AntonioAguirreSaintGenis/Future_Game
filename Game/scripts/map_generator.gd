@@ -55,6 +55,7 @@ var region_rect = Rect2()
 var transition_left = 0.0
 var big_rooms = {}
 var doors = {}
+var bottom_door_depth = {} 
 var created = {}
 var cleared = {}
 var current_doors = []
@@ -376,7 +377,9 @@ func create_room(x, y, zone, size, T):
 	var cell = Vector2i(x, y)
 	obstacles[cell] = {}
 	for dir in SIDES:
-		draw_side(cell, dir, zone, size, T)
+		var depth = draw_side(cell, dir, zone, size, T)
+		if dir == Vector2i(0, 1):
+			bottom_door_depth[cell] = depth
 
 	var draw_obstacles = rng.randi_range(0, 3)
 	var above = cell + Vector2i(0, -1)
@@ -408,16 +411,18 @@ func create_room(x, y, zone, size, T):
 	set_cells_terrain_connect(0, pending, 0, 0)   # one terrain solve for the whole room
 	pending.clear()
 	
-func draw_side(cell: Vector2i, dir: Vector2i, zone: int, size: int, T) -> void:
+func draw_side(cell: Vector2i, dir: Vector2i, zone: int, size: int, T):
 	# Decides what goes on one side of the cell: a wall with a door,
 	# a plain wall, or nothing (same big room).
 	var neighbor = cell + dir
+	var depth = -1
 	if has_open_connection(T, cell, neighbor):
-		draw_wall(cell, dir, zone, size, true)
+		depth = draw_wall(cell, dir, zone, size, true)
 	elif is_room_boundary(cell, neighbor, zone):
 		draw_wall(cell, dir, zone, size, false)
 	"""else:
 		link_rooms(cell, neighbor)   # same big room, in bounds (out of bounds counts as boundary)"""
+	return depth
 
 func is_room_boundary(cell: Vector2i, neighbor: Vector2i, zone: int) -> bool:
 	# True if the neighbor is outside the map or is not part of the same big room.
@@ -429,13 +434,17 @@ func is_inside_room(cell: Vector2i) -> bool:
 	var tile = local_to_map(to_local(player.global_position))
 	var lx = tile.x - cell.x * room_size
 	var ly = tile.y - cell.y * room_size
+	var bottom_margin = DOOR_SPAWN_MARGIN
+	if has_open_connection(doors, cell, cell + Vector2i(0, 1)):
+		bottom_margin += bottom_door_depth.get(cell, 0)
 	return lx >= DOOR_SPAWN_MARGIN and lx < room_size - DOOR_SPAWN_MARGIN \
-		and ly >= DOOR_SPAWN_MARGIN and ly < room_size - DOOR_SPAWN_MARGIN
+		and ly >= DOOR_SPAWN_MARGIN and ly < room_size - bottom_margin
 	
-func draw_wall(cell: Vector2i, dir: Vector2i, zone: int, size: int, with_door: bool) -> void:
+func draw_wall(cell: Vector2i, dir: Vector2i, zone: int, size: int, with_door: bool):
 	var start = cell * size + Vector2i(maxi(dir.x, 0), maxi(dir.y, 0)) * (size - 1)
 	var step = Vector2i(absi(dir.y), absi(dir.x))
 	var layers = rng.randi_range(MIN_LAYERS, MAX_LAYERS)
+	var min_depth = -1
 	skip_streaks.fill(0)
 	for i in range(size):
 		var pos = start + step * i
@@ -443,7 +452,11 @@ func draw_wall(cell: Vector2i, dir: Vector2i, zone: int, size: int, with_door: b
 		if with_door and is_door_index(i, size) and (dir.y == 0 or (i >= size / 4 + 3 and i < 3 * size / 4 - 3)):
 			continue
 		pending.append(pos)
-		add_obstacle_column(cell, pos, dir, i, size, layers)
+		var depth = add_obstacle_column(cell, pos, dir, i, size, layers)
+		# last column before the doorway and first column after it
+		if with_door and (i == size / 4 + 2 or i == 3 * size / 4 - 3):
+			min_depth = depth if min_depth == -1 else mini(min_depth, depth)
+	return min_depth
 			
 func add_obstacle_column(cell, wall_pos: Vector2i, dir: Vector2i, i: int, size: int, layers: int):
 	# Stacks obstacles against the wall tile at `wall_pos`, going inward.
@@ -938,6 +951,8 @@ func update_current_doors(cell: Vector2i) -> void:
 			add_child(door)
 			door.position = map_to_local(start + step * door_first) \
 				+ Vector2(step) * tile_size_px * 4.5
+			if dir == Vector2i(0, 1):
+				door.position.y -= bottom_door_depth.get(room, 0) * tile_size_px.y
 			current_doors.append(door)
 
 func generate_enemies(x, y):
