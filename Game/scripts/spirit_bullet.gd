@@ -18,7 +18,7 @@ func _process(delta):
 	if spell_cast:
 		position.x += speed * delta * direction
 	if do_damage:
-		hitbox.hit(damage)
+		hitbox.hit(damage, direction)
 
 func start_spell(_player):
 	player = _player

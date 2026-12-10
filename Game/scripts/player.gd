@@ -33,12 +33,12 @@ const COYOTE_TIME = 0.1
 
 var coyote_timer = 0.0
 var direction = 1
-var health = 3
+var health = 300
 var mana = 6
 var rage = 6
 var state = "idle"
 #var spell = "fire"
-var damage = 1
+var damage = 100
 var double_jump = false
 var wall_jump = false
 var dash_from_wall = false
@@ -71,7 +71,10 @@ func _physics_process(delta):
 	
 	if state == "attack":
 		if animated_sprite.frame > 2:
-			hitbox.hit(damage)
+			if animated_sprite.flip_h:
+				hitbox.hit(damage, -1)
+			else:
+				hitbox.hit(damage, 1)
 	
 	#x velocity
 	direction = Input.get_axis("move_left", "move_right")
@@ -296,10 +299,10 @@ func wall():
 				hitbox.scale.x = -1
 		animated_sprite.play("wall")
 func potion():
-	if rage == 6:
+	if rage >= 6:
 		rage = 0
 		animated_sprite.play("potion")
-		health += 1
+		health += 100
 		if mana < 4:
 			mana += 3
 		else:
@@ -348,7 +351,7 @@ func _on_animated_sprite_2d_animation_finished():
 func hitable():
 	return can_be_hit
 
-func take_damage(damage):
+func take_damage(damage, direction):
 	can_be_hit = false
 	timer2.start(1)
 	health -= damage

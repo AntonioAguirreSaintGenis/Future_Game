@@ -76,7 +76,7 @@ func _process(_delta):
 				timer.stop()
 				timer.timeout.emit()
 		if animated_sprite.animation == "attack1_3-2":
-			hitbox.hit(damage)
+			hitbox.hit(damage, direction_x)
 		
 func next():
 	var nx = l.pop_back()

@@ -20,7 +20,7 @@ var name_laser = load("res://scenes/spells/laser.tscn")
 func _process(delta):
 	if spell_cast and work:
 		position.x += speed * delta * direction
-	hitbox.hit(damage)
+	hitbox.hit(damage, direction)
 
 func start_spell(_player):
 	player = _player

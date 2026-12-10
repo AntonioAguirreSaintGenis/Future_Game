@@ -17,7 +17,7 @@ func _process(delta):
 		if not on_floor:
 			position.y += 1
 		else:
-			hitbox.hit(damage)
+			hitbox.hit(damage, 0)
 
 func start_spell(player):
 	visible = false

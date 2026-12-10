@@ -26,6 +26,8 @@ const ROOM_DOOR_VERTICAL = "res://scenes/levels/cloud_door_vertical.tscn"
 const ROOM_DOOR_HORIZONTAL = "res://scenes/levels/cloud_door_horizontal.tscn"
 
 const MAX_DIFFICULTY = 6
+const DIST_PER_DIFFICULTY = 5   # every 4 rooms away from the start adds +1 difficulty
+const MAX_DIST_BONUS = 6
 
 const DOOR_SPAWN_MARGIN = 1   # tiles the player must be inside the room before its doors close
 var obstacles = {}
@@ -69,6 +71,7 @@ var enemies_list = ["res://scenes/ennemies/enemy1.tscn", "res://scenes/ennemies/
 var doors_pending = false
 var enemies_pending = false
 var door_cell = Vector2i(-1, -1)
+var start_room = Vector2i(-1, -1)
 
 func _ready():
 	rng.randomize()
@@ -120,6 +123,7 @@ func _ready():
 	var group_edges = candidates[1]
 	player.position = map_to_local(Vector2(candidates[2][0] * room_size + MAX_LAYERS + 1, candidates[2][1] * room_size + room_size - MAX_LAYERS - 4))
 	var start_cell = Vector2i(candidates[2][0], candidates[2][1])
+	start_room = start_cell
 	var region_id = region_map[start_cell.y][start_cell.x]
 	for room in big_rooms[region_id]:
 		cleared[room] = true
@@ -957,6 +961,7 @@ func update_current_doors(cell: Vector2i) -> void:
 
 func generate_enemies(x, y):
 	var pos = Vector2i(x, y)
+	var dist = absi(x - start_room.x) + absi(y - start_room.y)
 	if cleared.has(pos):
 		return   # don't respawn enemies in a room that was already cleared
 	if enemies_generated.has(pos):
@@ -965,6 +970,7 @@ func generate_enemies(x, y):
 	var tries = 5
 	var actual_difficulty = 0
 	var difficulty = rng.randi_range(MAX_DIFFICULTY/2, MAX_DIFFICULTY)
+	difficulty += mini(dist / DIST_PER_DIFFICULTY, MAX_DIST_BONUS)
 	enemies_generated[pos] = {}
 	for i in range(tries):
 		var en = load(enemies_list[rng.randi_range(0, len(enemies_list) - 1)])

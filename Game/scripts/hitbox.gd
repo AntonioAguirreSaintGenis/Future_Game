@@ -4,7 +4,7 @@ var parent
 var victim
 
 # Called every frame. 'delta' is the elapsed time since the previous frame.
-func hit(damage):
+func hit(damage, direction):
 	if has_overlapping_areas():
 		parent = get_parent()
 		var victims = {}
@@ -16,10 +16,12 @@ func hit(damage):
 					if victim.has_method("take_damage") and victim != parent:
 						if not victims.has(victim):
 							victims[victim] = true
-							victim.take_damage(damage)
+							if direction == 0:
+								direction += 1
+							victim.take_damage(damage, sign(direction))
 							if parent.name == "Player":
 								if get_parent().rage < 6:
-									get_parent().rage += 1
+									get_parent().rage += min(damage/100, 6)
 				elif victim.name == "Player":
 					pass
 					if victim.mana < 2:

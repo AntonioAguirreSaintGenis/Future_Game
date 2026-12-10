@@ -71,7 +71,7 @@ func _process(delta):
 			state = States.ATTACKING
 		elif state == States.ATTACKING:
 			if animated_sprite.animation == "attack1-2" or animated_sprite.animation == "attack2-2" or animated_sprite.animation == "attack3-1" or animated_sprite.animation == "attack3-2":
-				hitbox.hit(damage)
+				hitbox.hit(damage, direction)
 	else:
 		animated_sprite.play("idle")
 		

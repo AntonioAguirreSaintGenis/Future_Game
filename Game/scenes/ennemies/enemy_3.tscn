@@ -1,8 +1,13 @@
-[gd_scene load_steps=61 format=3 uid="uid://cb5jmntf43qf0"]
+[gd_scene load_steps=63 format=3 uid="uid://cb5jmntf43qf0"]
 
+[ext_resource type="Shader" path="res://scenes/ennemies/enemy_3.gdshader" id="1_akee0"]
 [ext_resource type="Script" path="res://scripts/enemy_3.gd" id="1_y72ux"]
 [ext_resource type="Texture2D" uid="uid://b2n2q8malj4vf" path="res://assets/sprites/enemies/ennemy3_spritesheet.png" id="2_n8dc6"]
 [ext_resource type="PackedScene" uid="uid://un03fny78qd6" path="res://scenes/detection.tscn" id="3_wiot4"]
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_dfbvp"]
+shader = ExtResource("1_akee0")
+shader_parameter/flash_amount = 0.0
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_6fm3x"]
 atlas = ExtResource("2_n8dc6")
@@ -419,6 +424,7 @@ collision_mask = 8
 script = ExtResource("1_y72ux")
 
 [node name="AnimatedSprite2D" type="AnimatedSprite2D" parent="."]
+material = SubResource("ShaderMaterial_dfbvp")
 sprite_frames = SubResource("SpriteFrames_3vcvh")
 animation = &"shoot1"
 offset = Vector2(4, 0)

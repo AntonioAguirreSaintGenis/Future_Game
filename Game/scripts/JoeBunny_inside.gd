@@ -60,7 +60,7 @@ func _process(delta):
 		if not timer_start:	
 			state_handler()
 		if state == States.ATTACK or state == States.JUMP:
-			hitbox.hit(damage)
+			hitbox.hit(damage, direction)
 	
 func state_handler():
 	velocity.x = 0

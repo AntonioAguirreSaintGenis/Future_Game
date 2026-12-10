@@ -1,9 +1,14 @@
-[gd_scene load_steps=44 format=3 uid="uid://dcr6qarm4ov62"]
+[gd_scene load_steps=46 format=3 uid="uid://dcr6qarm4ov62"]
 
 [ext_resource type="Texture2D" uid="uid://cv5h2pingo0ua" path="res://assets/sprites/enemies/enemigo-1_sprite_sheet.png" id="1_6juj8"]
 [ext_resource type="Script" path="res://scripts/enemy.gd" id="1_c1npq"]
+[ext_resource type="Shader" path="res://scenes/ennemies/enemy1.gdshader" id="1_ld8rg"]
 [ext_resource type="PackedScene" uid="uid://bj5nf3j55pidt" path="res://scenes/hitbox.tscn" id="3_l8bl2"]
 [ext_resource type="PackedScene" uid="uid://un03fny78qd6" path="res://scenes/detection.tscn" id="4_i746p"]
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_hiht5"]
+shader = ExtResource("1_ld8rg")
+shader_parameter/flash_amount = 0.0
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_bshli"]
 atlas = ExtResource("1_6juj8")
@@ -284,6 +289,7 @@ collision_mask = 8
 script = ExtResource("1_c1npq")
 
 [node name="AnimatedSprite2D" type="AnimatedSprite2D" parent="."]
+material = SubResource("ShaderMaterial_hiht5")
 sprite_frames = SubResource("SpriteFrames_wqj6x")
 animation = &"attack2"
 autoplay = "idle"

@@ -8,7 +8,7 @@ extends Area2D
 @onready var timer = $Timer
 
 const SPEED = 120
-const DAMAGE = 1
+const DAMAGE = 125
 const MUZZLE_OFFSET := Vector2(10, -14)
 
 var start = false
@@ -33,7 +33,7 @@ func _physics_process(delta):
 	
 # Called every frame. 'delta' is the elapsed time since the previous frame.
 func _process(delta):
-	hitbox.hit(DAMAGE)
+	hitbox.hit(DAMAGE, sign(direction))
 
 func start_shot():
 	var gp = global_position

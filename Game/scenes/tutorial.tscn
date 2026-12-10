@@ -364,15 +364,12 @@ offset_right = 61.48
 offset_bottom = 24.5333
 
 [node name="Enemy1" parent="." instance=ExtResource("7_jpboy")]
-visible = false
 position = Vector2(909, -21)
 
 [node name="Enemy2" parent="." instance=ExtResource("8_n6tbs")]
-visible = false
 position = Vector2(1308, -100)
 
 [node name="Enemy3" parent="." instance=ExtResource("7_jpboy")]
-visible = false
 position = Vector2(1345, -20)
 
 [node name="Enemy4" parent="." instance=ExtResource("8_n6tbs")]

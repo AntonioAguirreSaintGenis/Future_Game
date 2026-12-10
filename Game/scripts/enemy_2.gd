@@ -32,8 +32,8 @@ var hover_y := 0.0
 var rng = RandomNumberGenerator.new()
 var random_int
 var state = States.IDLE
-var health = 2
-var damage = 1
+var health = 200
+var damage = 75
 var speed = 10
 var timer_start
 var time =  PI / 2
@@ -51,12 +51,17 @@ var room_cell = Vector2i(-1, -1)
 var difficulty = 1
 var id
 var max_y
+var frozen
+var push = 15
 
 func _ready():
 	timer3.one_shot = true   # otherwise it re-fires and forces CHOOSE_ATTACK mid-attack
 	default_hitbox_mask = hitbox.collision_mask
+	animated_sprite.material = animated_sprite.material.duplicate()
 
 func _physics_process(delta):
+	if frozen:
+		return
 	if state == States.IDLE:
 		animated_sprite.play("idle")
 		time += delta
@@ -106,7 +111,7 @@ func update_attack(delta):
 				hitbox.collision_mask = 1 + 2
 		return
 	# only dangerous after the wind-up
-	hitbox.hit(damage)
+	hitbox.hit(damage, direction)
 	if phase == Phase.RECOVER:                        # short pause after the sprint
 		velocity = Vector2.ZERO
 		if phase_time >= SPRINT_PAUSE:
@@ -147,13 +152,15 @@ func finish_attack():
 func hitable():
 	return can_be_hit
 
-func take_damage(damage):
+func take_damage(damage, direction):
 	can_be_hit = false
 	timer2.start(1)
 	health -= damage
 	if health <= 0:
 		get_parent().delete_enemy(room_cell, id)
 		queue_free()
+	else:
+		hit_flash_freeze(6, Vector2(push * direction, 0))
 
 func _on_timer_2_timeout():
 	can_be_hit = true
@@ -174,3 +181,15 @@ func generate():
 
 func de_generate():
 	queue_free()
+
+func hit_flash_freeze(frames: int = 6, knockback: Vector2 = Vector2.ZERO):
+	frozen = true
+	animated_sprite.speed_scale = 0.0
+	animated_sprite.material.set_shader_parameter("flash_amount", 1.0)
+	var step = knockback / frames
+	for i in frames:
+		await get_tree().physics_frame
+		move_and_collide(step)
+	animated_sprite.material.set_shader_parameter("flash_amount", 0.0)
+	animated_sprite.speed_scale = 1.0
+	frozen = false

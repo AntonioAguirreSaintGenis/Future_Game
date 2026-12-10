@@ -43,7 +43,7 @@ func _physics_process(delta):
 		velocity.y += gravity * delta
 	if flying:
 		velocity = Vector2(max(ori[0] * speed, 250 * direction), ori[1] * speed)
-		hitbox.hit(damage)
+		hitbox.hit(damage, direction)
 	else:
 		velocity.x = 0
 		velocity.y = 0
