@@ -8,7 +8,7 @@ extends Area2D
 @onready var timer3 = $Timer3
 var spell_cast = false
 var work = true
-var damage = 1
+var damage = 100
 var offset = 20
 var cost = 5
 var speed = 35

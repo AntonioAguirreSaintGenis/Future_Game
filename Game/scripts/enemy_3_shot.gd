@@ -10,6 +10,7 @@ extends Area2D
 const SPEED = 120
 const DAMAGE = 125
 const MUZZLE_OFFSET := Vector2(10, -14)
+const OVERSHOOT := 8.0   # px it keeps flying after touching the player
 
 var start = false
 var direction = 0
@@ -66,6 +67,11 @@ func attack(delta):
 
 func _on_body_entered(body):
 	if body != get_parent() and start != false:
+		if body == target:
+			timer.start(OVERSHOOT / SPEED)   # keeps flying ~10 px past the contact point
+			await timer.timeout
+			if not start:   # something else already stopped it during the overshoot
+				return
 		start = false
 		timer.start(0.4)
 		animated_sprite.play("collide")

@@ -1,8 +1,15 @@
-[gd_scene load_steps=98 format=3 uid="uid://8imc11ynqept"]
+[gd_scene load_steps=100 format=3 uid="uid://8imc11ynqept"]
 
 [ext_resource type="Script" path="res://scripts/player.gd" id="1_jd723"]
+[ext_resource type="Shader" path="res://scenes/player/player.gdshader" id="2_skoxp"]
 [ext_resource type="Texture2D" uid="uid://ctpn8lsohirrg" path="res://assets/sprites/player/player_sprite_sheet_copia.png" id="2_y0tak"]
 [ext_resource type="PackedScene" uid="uid://bj5nf3j55pidt" path="res://scenes/hitbox.tscn" id="3_4m575"]
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_5kauv"]
+shader = ExtResource("2_skoxp")
+shader_parameter/flash_amount = 0.0
+shader_parameter/flash_color = Color(0.6, 0.2, 0.9, 1)
+shader_parameter/max_tint = 0.6
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_7aavh"]
 atlas = ExtResource("2_y0tak")
@@ -734,6 +741,7 @@ jump_time_to_peak = 0.4
 jump_time_to_descend = 0.3
 
 [node name="AnimatedSprite2D" type="AnimatedSprite2D" parent="."]
+material = SubResource("ShaderMaterial_5kauv")
 sprite_frames = SubResource("SpriteFrames_groid")
 animation = &"attack"
 autoplay = "idle"

@@ -1,6 +1,6 @@
-[gd_scene load_steps=12 format=3 uid="uid://qlor68xe48ul"]
+[gd_scene load_steps=16 format=3 uid="uid://qlor68xe48ul"]
 
-[ext_resource type="Texture2D" uid="uid://dxqompdm1ro6k" path="res://assets/sprites/tile_map_test.png" id="1_mf08d"]
+[ext_resource type="Texture2D" uid="uid://fqihxct0v8f2" path="res://assets/sprites/canibal_caves_spritesheet.png" id="1_ja171"]
 [ext_resource type="PackedScene" uid="uid://8imc11ynqept" path="res://scenes/player/player.tscn" id="3_lvqb6"]
 [ext_resource type="Script" path="res://scripts/map_generator.gd" id="3_nwvpd"]
 [ext_resource type="PackedScene" uid="uid://bbtw6yyw17sh0" path="res://scenes/player/camera_2d.tscn" id="4_q371r"]
@@ -9,9 +9,13 @@
 [ext_resource type="PackedScene" uid="uid://cf4jwm2nsfmvx" path="res://scenes/bosses/boss_barr.tscn" id="7_38k2m"]
 [ext_resource type="PackedScene" uid="uid://cc0l0n7sblf3u" path="res://scenes/minimap.tscn" id="8_b7nyk"]
 [ext_resource type="PackedScene" uid="uid://nrjom7x62676" path="res://scenes/spells/spell_handler.tscn" id="9_whlna"]
+[ext_resource type="PackedScene" uid="uid://bjpbfekkh4erm" path="res://scenes/phantom_forest_tilemap.tscn" id="10_npvkm"]
+[ext_resource type="PackedScene" uid="uid://bqdt2x0iqk40l" path="res://scenes/canibal_parage_tilemap.tscn" id="11_061ab"]
+[ext_resource type="PackedScene" uid="uid://o4mi5tacr3d8" path="res://scenes/pet_factory_tilemap.tscn" id="12_ou8qo"]
+[ext_resource type="PackedScene" uid="uid://d35whrdmqr5i0" path="res://scenes/limbo_tilemap.tscn" id="13_oics0"]
 
 [sub_resource type="TileSetAtlasSource" id="TileSetAtlasSource_p58fo"]
-texture = ExtResource("1_mf08d")
+texture = ExtResource("1_ja171")
 0:0/0 = 0
 0:0/0/physics_layer_0/linear_velocity = Vector2(0, 0)
 0:0/0/physics_layer_0/angular_velocity = 0.0
@@ -699,6 +703,7 @@ texture = ExtResource("1_mf08d")
 4:8/0/physics_layer_0/polygon_0/points = PackedVector2Array(-8, -8, 8, -8, 8, 8, -8, 8)
 4:8/0/physics_layer_1/linear_velocity = Vector2(0, 0)
 4:8/0/physics_layer_1/angular_velocity = 0.0
+4:8/0/terrains_peering_bit/right_side = 0
 4:8/0/terrains_peering_bit/bottom_side = 0
 4:8/0/terrains_peering_bit/top_side = 0
 4:8/0/terrains_peering_bit/top_right_corner = 0
@@ -713,6 +718,7 @@ texture = ExtResource("1_mf08d")
 5:8/0/terrains_peering_bit/right_side = 0
 5:8/0/terrains_peering_bit/bottom_right_corner = 0
 5:8/0/terrains_peering_bit/bottom_side = 0
+5:8/0/terrains_peering_bit/left_side = 0
 5:8/0/terrains_peering_bit/top_left_corner = 0
 5:8/0/terrains_peering_bit/top_side = 0
 5:8/0/terrains_peering_bit/top_right_corner = 0
@@ -724,6 +730,7 @@ texture = ExtResource("1_mf08d")
 6:8/0/physics_layer_0/polygon_0/points = PackedVector2Array(-8, -8, 8, -8, 8, 8, -8, 8)
 6:8/0/physics_layer_1/linear_velocity = Vector2(0, 0)
 6:8/0/physics_layer_1/angular_velocity = 0.0
+6:8/0/terrains_peering_bit/right_side = 0
 6:8/0/terrains_peering_bit/bottom_side = 0
 6:8/0/terrains_peering_bit/bottom_left_corner = 0
 6:8/0/terrains_peering_bit/left_side = 0
@@ -739,6 +746,7 @@ texture = ExtResource("1_mf08d")
 7:8/0/physics_layer_1/linear_velocity = Vector2(0, 0)
 7:8/0/physics_layer_1/angular_velocity = 0.0
 7:8/0/terrains_peering_bit/bottom_side = 0
+7:8/0/terrains_peering_bit/left_side = 0
 7:8/0/terrains_peering_bit/top_left_corner = 0
 7:8/0/terrains_peering_bit/top_side = 0
 8:8/0 = 0
@@ -1672,7 +1680,6 @@ texture = ExtResource("1_mf08d")
 2:1/0/physics_layer_1/linear_velocity = Vector2(0, 0)
 2:1/0/physics_layer_1/angular_velocity = 0.0
 2:1/0/physics_layer_1/polygon_0/points = PackedVector2Array(-8, -1.6, 8, -1.6, 8, 1.6, -8, 1.6)
-2:1/0/physics_layer_1/polygon_0/one_way = true
 0:14/0 = 0
 0:14/0/physics_layer_0/linear_velocity = Vector2(0, 0)
 0:14/0/physics_layer_0/angular_velocity = 0.0
@@ -1733,3 +1740,11 @@ offset_right = 143.0
 scale = Vector2(0.5, 0.5)
 
 [node name="Spell_handler" parent="." instance=ExtResource("9_whlna")]
+
+[node name="Phantom_forest" parent="." instance=ExtResource("10_npvkm")]
+
+[node name="Canibal_parage" parent="." instance=ExtResource("11_061ab")]
+
+[node name="Pet_factory" parent="." instance=ExtResource("12_ou8qo")]
+
+[node name="Limbo" parent="." instance=ExtResource("13_oics0")]

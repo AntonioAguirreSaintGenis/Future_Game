@@ -24,7 +24,7 @@ var gravity = ProjectSettings.get_setting("physics/2d/default_gravity")
 @onready var timer2 = $Timer2
 @onready var timer3 = $TimerMagic
 @onready var magic = get_parent().get_node("Spell_handler")
-@onready var spell_normal: String = "res://scenes/spells/fire.tscn"
+@onready var spell_normal: String = "res://scenes/spells/laser.tscn"
 @onready var spell_big: String = "res://scenes/spells/laser+spirit_bullet.tscn"
 @onready var enemy_bumper: Area2D = $EnemyBumper
 #@onready var blood = $CPUParticles2D
@@ -52,11 +52,15 @@ var magic_timer = 0
 var ragebar_max_value = 6
 var manabar_max_value = 6
 var dropping_through = false
+var frozen = false
+var push = 10
 
 func _ready():
 	hurtbox.monitorable = true
 	
 func _physics_process(delta):
+	if frozen:
+		return
 	if state != "dash":
 		if dropping_through:
 			collision_mask = 2
@@ -91,7 +95,15 @@ func _physics_process(delta):
 					hitbox.scale.x = 1
 			#for bunny hop
 			if is_on_floor():
-				velocity.x = direction * SPEED
+				var floor_col = get_last_slide_collision()
+				var tile = null
+				if floor_col and floor_col.get_collider() is TileMap:
+					var tm = floor_col.get_collider()
+					tile = tm.get_cell_tile_data(0, tm.local_to_map(tm.to_local(floor_col.get_position() - floor_col.get_normal())))
+				if tile and tile.get_custom_data("is_ice"):
+					velocity.x = move_toward(velocity.x, direction * SPEED + 100, SPEED * delta * 0.5)  # slippery
+				else:
+					velocity.x = direction * SPEED
 			else:
 				velocity.x = move_toward(velocity.x, direction * SPEED, SPEED * delta * (0.5 if abs(velocity.x) > SPEED else 8))
 		else:
@@ -247,6 +259,8 @@ func block():
 	animated_sprite.play("block")
 	timer.start(0.6)
 	await timer.timeout
+	while frozen:
+		await get_tree().physics_frame
 	can_be_hit = true
 func jump():
 	double_jump = false
@@ -311,11 +325,15 @@ func doBigMagic():
 	animated_sprite.play("magic")
 	timer.start(0.4)
 	await timer.timeout
+	while frozen:
+		await get_tree().physics_frame
 	magic.cast_spell(true)
 func doNormalMagic():
 	animated_sprite.play("magic")
 	timer.start(0.4)
 	await timer.timeout
+	while frozen:
+		await get_tree().physics_frame
 	magic.cast_spell(false)
 func move_left():
 	animated_sprite.play("walk")
@@ -357,6 +375,8 @@ func take_damage(damage, direction):
 	health -= damage
 	if health <= 0:
 		get_tree().reload_current_scene()
+	else:
+		hit_flash_freeze(6, Vector2(push * direction, 0))
 
 func _on_timer_2_timeout():
 	can_be_hit = true
@@ -372,3 +392,15 @@ func block_enemies_horizontally():
 		# only cancel movement *toward* the enemy
 		if side != 0.0 and signf(velocity.x) == side:
 			velocity.x = 0.0
+
+func hit_flash_freeze(frames: int = 6, knockback: Vector2 = Vector2.ZERO):
+	frozen = true
+	animated_sprite.speed_scale = 0.0
+	animated_sprite.material.set_shader_parameter("flash_amount", 1.0)
+	var step = knockback / frames
+	for i in frames:
+		await get_tree().physics_frame
+		move_and_collide(step)
+	animated_sprite.material.set_shader_parameter("flash_amount", 0.0)
+	animated_sprite.speed_scale = 1.0
+	frozen = false

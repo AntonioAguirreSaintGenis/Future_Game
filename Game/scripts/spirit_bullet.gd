@@ -6,7 +6,7 @@ extends Area2D
 @onready var timer = $Timer
 var spell_cast = false
 var do_damage = false
-var damage = 1
+var damage = 75
 var offset = 20
 var cost = 1
 var speed = 200

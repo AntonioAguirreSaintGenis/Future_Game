@@ -4,7 +4,7 @@ extends Area2D
 @onready var hitbox = $Hitbox
 @onready var timer = $Timer
 var spell_cast = false
-var damage = 1
+var damage = 105
 var offset = 70
 var cost = 3
 var direction = 0

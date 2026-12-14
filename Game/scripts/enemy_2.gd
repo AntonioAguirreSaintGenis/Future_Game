@@ -23,6 +23,7 @@ const FOLLOW_TIME := 5.0       # attack 1: how long it keeps chasing
 const SPRINT_SPEED := 100.0    # attack 2: fast dash (px/s)
 const SPRINT_MAX_TIME := 1.5   # attack 2: safety, gives up if it never reaches the point
 const SPRINT_PAUSE := 0.5      # attack 2: pause after arriving, before going back up
+const SPRINT_OVERSHOOT := 10.0 # attack 2: how far past the player's position it dashes
 
 var phase := Phase.WINDUP
 var phase_time := 0.0
@@ -107,7 +108,7 @@ func update_attack(delta):
 			phase_time = 0.0
 			animated_sprite.play("idle")
 			if state == States.ATTACK2:
-				attack_point = target.position        # locked in: the sprint goes here
+				attack_point = target.position + Vector2(direction * SPRINT_OVERSHOOT, 0)
 				hitbox.collision_mask = 1 + 2
 		return
 	# only dangerous after the wind-up

@@ -5,7 +5,7 @@ extends Area2D
 @onready var timer = $Timer
 @onready var col = $CollisionShape2D
 var spell_cast = false
-var damage = 1
+var damage = 90
 var offset = 50
 var cost = 3
 var on_floor = false

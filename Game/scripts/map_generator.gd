@@ -36,7 +36,7 @@ var map = [] #the main matrix, where rooms will be placed.
 var region_map = [] #stores wich rooms belong together to form big rooms.
 var zone_map = [] #stores wich rooms belong to wich zone.
 var visited = []
-var NB_ZONES = 8 
+var NB_ZONES = 3
 var HEIGHT = 40 #size of the map
 var WIDTH = 40 #size of the map
 var TARGET_ROOMS = 250 #number of rooms
@@ -73,7 +73,15 @@ var enemies_pending = false
 var door_cell = Vector2i(-1, -1)
 var start_room = Vector2i(-1, -1)
 
+@onready var phantom_forest = $Phantom_forest
+@onready var canibal_parage = $Canibal_parage
+@onready var pet_factory = $Pet_factory
+@onready var limbo = $Limbo
+@onready var zone_name = [phantom_forest, canibal_parage, pet_factory]
+
 func _ready():
+	zone_name.shuffle()
+	zone_name.append(limbo)
 	rng.randomize()
 	world_seed = rng.randi()
 	skip_streaks.resize(MAX_LAYERS)
@@ -151,13 +159,16 @@ func _process(_delta):
 	# erase at most one far room per frame, and only when nothing is waiting to be built
 	if gen_queue.is_empty() and not unload_queue.is_empty():
 		var room = unload_queue.pop_front()
+		var tm = zone_name[zone_map[room.y][room.x]]
 		for en in enemies_generated.get(room, {}).values():
 			if is_instance_valid(en):
 				en.queue_free()
 		enemies_generated.erase(room)
 		for ty in range(room_size):
 			for tx in range(room_size):
-				erase_cell(0, Vector2i(room.x * room_size + tx, room.y * room_size + ty))
+				var tile = Vector2i(room.x * room_size + tx, room.y * room_size + ty)
+				erase_cell(0, tile)      # full_room fill and one-way platforms still live here
+				tm.erase_cell(0, tile)
 		created.erase(room)
 		
 func _physics_process(_delta):
@@ -379,6 +390,11 @@ func create_room(x, y, zone, size, T):
 	rng.seed = hash([world_seed, x, y])   # a room looks the same every time it is regenerated
 	#obstacles.clear()  
 	var cell = Vector2i(x, y)
+	var tm
+	if zone < len(zone_name):
+		tm = zone_name[zone]
+	else:
+		tm = zone_name[len(zone_name) - 1]
 	obstacles[cell] = {}
 	for dir in SIDES:
 		var depth = draw_side(cell, dir, zone, size, T)
@@ -411,8 +427,8 @@ func create_room(x, y, zone, size, T):
 				for i in range(rng.randi_range(draw_obstacles, draw_obstacles + 2)):
 					draw_multiple_of_kind_obstacle(x, y)
 		#one_way_platform_symetrical_low(x, y, 0.25)
-	add_neighbor_border(cell)
-	set_cells_terrain_connect(0, pending, 0, 0)   # one terrain solve for the whole room
+	add_neighbor_border(cell, tm)
+	tm.set_cells_terrain_connect(0, pending, 0, 0)
 	pending.clear()
 	
 func draw_side(cell: Vector2i, dir: Vector2i, zone: int, size: int, T):
@@ -583,8 +599,14 @@ func randomized_kruskal(map, group_edges):
 		var b = e[1]
 		var ra = region_map[a.y][a.x]
 		var rb = region_map[b.y][b.x]
-		if union(parent, rank, ra, rb):   # <-- union on region ids, not tile coords
+		if union(parent, rank, ra, rb):
 			T[[a, b]] = true
+			var za = zone_map[a.y][a.x]
+			var zb = zone_map[b.y][b.x]
+			if za != zb and za != len(zone_name) -1 and zb != len(zone_name) -1:
+				for room in big_rooms[ra]:
+					zone_map[room.y][room.x] = len(zone_name) -1
+					cleared[room] = true
 	return T
 	
 func find(parent, x):
@@ -720,6 +742,11 @@ func one_way_platform(room_x, room_y, local_x, local_y, probability):
 	var y = room_y * room_size + local_y
 	var grow
 	var cell = Vector2i(room_x, room_y)
+	var tm
+	if zone_map[room_y][room_x] < len(zone_name):
+		tm = zone_name[zone_map[room_y][room_x]]
+	else:
+		tm = zone_name[len(zone_name) - 1]
 	if local_x > room_size/2:
 		grow = -1
 	else:
@@ -730,7 +757,7 @@ func one_way_platform(room_x, room_y, local_x, local_y, probability):
 		var pos = Vector2i(x, y)
 		if rng.randf() > chance or obstacles[cell].has(pos):
 			break
-		set_cell(0, pos, 0, Vector2i(2, 1))
+		tm.set_cell(0, pos, 0, Vector2i(2, 1))
 		obstacles[cell][pos] = true
 		x += grow
 		
@@ -891,11 +918,10 @@ func draw_multiple_of_kind_obstacle(x, y):
 	other_obstacles[chosen].call(x, y, 0.25)
 
 func full_room(x, y):
-	# Creates an empty room (a room that isn't a room in map).
 	var start = Vector2i(x * room_size, y * room_size)
 	for ty in range(room_size):
 		for tx in range(room_size):
-			set_cell(0, start + Vector2i(tx, ty), 0, Vector2i(rng.randi_range(0, 2), 14))
+			limbo.set_cell(0, start + Vector2i(tx, ty), 0, Vector2i(rng.randi_range(0, 2), 14))
 	
 func update_rooms(x, y, zone):
 	var cell = Vector2i(x, y)
@@ -977,6 +1003,7 @@ func generate_enemies(x, y):
 		en = en.instantiate()
 		if actual_difficulty + en.difficulty <= difficulty:
 			var below = pos + Vector2i(0, 1)
+			#Invalid get index '40' (on base: 'Array').
 			if region_map[pos.y][pos.x] == region_map[below.y][below.x] and en.type != Types.FLYING and rng.randi_range(0, 1) == 0:
 				en.queue_free()
 				continue
@@ -1065,12 +1092,12 @@ func force_single_room_start() -> Vector2i:
 	map[start.y][start.x] = highest + 1
 	return start
 
-func add_neighbor_border(cell: Vector2i) -> void:
+func add_neighbor_border(cell: Vector2i, tm: TileMap) -> void:
 	var x0 = cell.x * room_size
 	var y0 = cell.y * room_size
 	for i in range(-1, room_size + 1):
 		for p in [Vector2i(x0 + i, y0 - 1), Vector2i(x0 + i, y0 + room_size),
 				Vector2i(x0 - 1, y0 + i), Vector2i(x0 + room_size, y0 + i)]:
-			var data = get_cell_tile_data(0, p)
+			var data = tm.get_cell_tile_data(0, p)
 			if data != null and data.terrain_set == 0 and data.terrain == 0:
 				pending.append(p)
